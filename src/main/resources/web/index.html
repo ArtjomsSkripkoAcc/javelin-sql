@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavelinSQL Workbench</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c212a;
+    --border: #2a303b;
+    --text: #d7dce4;
+    --muted: #8a93a3;
+    --accent: #4f9dff;
+    --accent-2: #2f7de1;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    grid-template-rows: 48px 1fr;
+    grid-template-areas: "header header" "sidebar main";
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  header .logo { color: var(--accent); font-weight: 700; }
+  header .sub { color: var(--muted); font-size: 12px; }
+
+  aside {
+    grid-area: sidebar;
+    overflow: auto;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 12px;
+  }
+  aside h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin: 4px 4px 10px;
+  }
+  .table-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 10px;
+    background: var(--panel-2);
+  }
+  .table-card summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--mono);
+  }
+  .table-card summary::-webkit-details-marker { display: none; }
+  .table-card summary .count { color: var(--muted); font-size: 12px; }
+  .table-card ul { list-style: none; margin: 0; padding: 4px 0 8px; border-top: 1px solid var(--border); }
+  .table-card li {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .table-card li:hover { background: #222834; }
+  .type { color: var(--warn); font-size: 11px; }
+  .sidebar-msg { color: var(--muted); padding: 4px; }
+
+  main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    gap: 10px;
+  }
+  textarea {
+    width: 100%;
+    height: 140px;
+    resize: vertical;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font: 13.5px/1.5 var(--mono);
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button {
+    background: var(--accent-2);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent); }
+  button:disabled { opacity: .6; cursor: progress; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .badge {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .badge.time { color: var(--ok); }
+  .badge.rows { color: var(--accent); }
+  .badge[hidden] { display: none; }
+  .spacer { flex: 1; }
+
+  .error {
+    background: rgba(248, 81, 73, .1);
+    border: 1px solid rgba(248, 81, 73, .4);
+    color: #ffaba6;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+    white-space: pre-wrap;
+  }
+  .error[hidden] { display: none; }
+
+  .results {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .empty { color: var(--muted); padding: 16px; }
+  table { border-collapse: collapse; width: max-content; min-width: 100%; font-family: var(--mono); font-size: 12.5px; }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--panel-2);
+    text-align: left;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th .type { margin-left: 6px; }
+  tbody td { padding: 5px 12px; border-bottom: 1px solid #1f242d; white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #141820; }
+  tbody tr:hover { background: #1d2430; }
+  td.num { text-align: right; }
+  td.null { color: var(--muted); font-style: italic; }
+  td.bool-true { color: var(--ok); }
+  td.bool-false { color: var(--err); }
+  .footer-note { color: var(--muted); font-size: 12px; padding: 0 2px; }
+
+  @media (max-width: 720px) {
+    body {
+      grid-template-columns: 1fr;
+      grid-template-rows: 48px auto 1fr;
+      grid-template-areas: "header" "sidebar" "main";
+    }
+    aside { max-height: 30vh; border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">&#x25B2;</span>
+  <h1>JavelinSQL Workbench</h1>
+  <span class="sub">naive row executor</span>
+</header>
+
+<aside>
+  <h2>Tables</h2>
+  <div id="tables"><div class="sidebar-msg">Loading&hellip;</div></div>
+</aside>
+
+<main>
+  <textarea id="sql" spellcheck="false" aria-label="SQL query">SELECT id, region, category, amount, quantity FROM orders WHERE amount > 500 AND is_priority = true ORDER BY amount DESC LIMIT 25</textarea>
+  <div class="toolbar">
+    <button id="run" type="button">Run Query</button>
+    <span class="hint" id="shortcut-hint">Ctrl+Enter</span>
+    <span class="spacer"></span>
+    <span class="badge rows" id="rows-badge" hidden></span>
+    <span class="badge time" id="time-badge" hidden></span>
+  </div>
+  <div class="error" id="error" hidden></div>
+  <div class="results" id="results"><div class="empty">Run a query to see results.</div></div>
+  <div class="footer-note" id="footer-note"></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const NUMERIC_TYPES = new Set(["INT", "LONG", "DOUBLE"]);
+  const $ = (id) => document.getElementById(id);
+  const sqlInput = $("sql");
+  const runButton = $("run");
+  const errorBox = $("error");
+  const results = $("results");
+  const timeBadge = $("time-badge");
+  const rowsBadge = $("rows-badge");
+  const footerNote = $("footer-note");
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  $("shortcut-hint").textContent = isMac ? "\u2318+Enter to run" : "Ctrl+Enter to run";
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function insertAtCursor(text) {
+    const start = sqlInput.selectionStart;
+    const end = sqlInput.selectionEnd;
+    sqlInput.setRangeText(text, start, end, "end");
+    sqlInput.focus();
+  }
+
+  async function loadTables() {
+    const container = $("tables");
+    try {
+      const response = await fetch("/api/tables");
+      const data = await response.json();
+      container.replaceChildren();
+      if (!data.tables.length) {
+        container.append(el("div", "sidebar-msg", "No tables registered."));
+        return;
+      }
+      for (const table of data.tables) {
+        const card = el("details", "table-card");
+        card.open = true;
+        const summary = el("summary");
+        summary.append(el("span", null, table.name), el("span", "count", table.rowCount.toLocaleString() + " rows"));
+        summary.title = "Double-click to query this table";
+        summary.addEventListener("dblclick", () => {
+          sqlInput.value = "SELECT * FROM " + table.name + " LIMIT 100";
+          runQuery();
+        });
+        const list = el("ul");
+        for (const column of table.columns) {
+          const item = el("li");
+          item.title = "Click to insert column name";
+          item.append(el("span", null, column.name), el("span", "type", column.type));
+          item.addEventListener("click", () => insertAtCursor(column.name));
+          list.append(item);
+        }
+        card.append(summary, list);
+        container.append(card);
+      }
+    } catch (e) {
+      container.replaceChildren(el("div", "sidebar-msg", "Failed to load tables: " + e.message));
+    }
+  }
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  }
+
+  function cellFor(value, type) {
+    if (value === null) return el("td", "null", "NULL");
+    if (type === "BOOLEAN") return el("td", value ? "bool-true" : "bool-false", String(value));
+    if (NUMERIC_TYPES.has(type)) return el("td", "num", String(value));
+    return el("td", null, String(value));
+  }
+
+  function renderResult(data) {
+    const ms = data.executionTimeMicros / 1000;
+    timeBadge.textContent = (ms < 10 ? ms.toFixed(2) : ms.toFixed(1)) + " ms";
+    timeBadge.hidden = false;
+    rowsBadge.textContent = data.totalMatchedRows.toLocaleString() + " matched";
+    rowsBadge.hidden = false;
+
+    if (!data.rows.length) {
+      results.replaceChildren(el("div", "empty", "No rows matched."));
+    } else {
+      const table = el("table");
+      const headRow = el("tr");
+      for (const column of data.columns) {
+        const th = el("th", null, column.name);
+        th.append(el("span", "type", column.type));
+        headRow.append(th);
+      }
+      const head = el("thead");
+      head.append(headRow);
+      table.append(head);
+      const body = el("tbody");
+      const fragment = document.createDocumentFragment();
+      for (const row of data.rows) {
+        const tr = el("tr");
+        row.forEach((value, i) => tr.append(cellFor(value, data.columns[i].type)));
+        fragment.append(tr);
+      }
+      body.append(fragment);
+      table.append(body);
+      results.replaceChildren(table);
+    }
+
+    const shown = data.rows.length;
+    footerNote.textContent = data.truncated
+      ? `Showing first ${shown.toLocaleString()} of ${data.rowCount.toLocaleString()} returned rows.`
+      : `${shown.toLocaleString()} row${shown === 1 ? "" : "s"} returned.`;
+  }
+
+  async function runQuery() {
+    const sql = sqlInput.value.trim();
+    if (!sql || runButton.disabled) return;
+    runButton.disabled = true;
+    errorBox.hidden = true;
+    try {
+      const response = await fetch("/api/query", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: sql
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        showError(data.error || ("HTTP " + response.status));
+        if (Number.isInteger(data.position)) {
+          const offset = sqlInput.value.length - sqlInput.value.trimStart().length;
+          const position = offset + data.position;
+          sqlInput.focus();
+          sqlInput.setSelectionRange(position, Math.min(position + 1, sqlInput.value.length));
+        }
+        return;
+      }
+      renderResult(data);
+    } catch (e) {
+      showError("Request failed: " + e.message);
+    } finally {
+      runButton.disabled = false;
+    }
+  }
+
+  runButton.addEventListener("click", runQuery);
+  sqlInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      runQuery();
+    }
+  });
+
+  loadTables();
+})();
+</script>
+</body>
+</html>
